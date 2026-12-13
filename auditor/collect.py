@@ -25,6 +25,21 @@ def collect_diff(base: str = "main") -> str:
     return result.stdout
 
 
+def ref_exists(ref: str) -> bool:
+    """Return True if ref resolves to a commit in the current git repository."""
+    result = subprocess.run(
+        ["git", "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"],
+        capture_output=True,
+        text=True,
+    )
+    return result.returncode == 0
+
+
+def default_base() -> str:
+    """Return 'main' if it exists locally, else 'origin/main' (cloud clones often lack a local main)."""
+    return "main" if ref_exists("main") else "origin/main"
+
+
 if __name__ == "__main__":
     # Direct run for testing — prints the diff against main
     diff = collect_diff()

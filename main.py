@@ -7,7 +7,7 @@ from pathlib import Path
 import anyio
 
 from auditor.analyze import analyze
-from auditor.collect import collect_diff
+from auditor.collect import collect_diff, default_base
 
 CONVENTIONS_PATH = Path(__file__).parent / "CONVENTIONS.md"
 
@@ -17,8 +17,9 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Audit a git diff against CONVENTIONS.md.")
     parser.add_argument(
         "--base",
-        default="main",
-        help="comparison base for the diff (default: main). Pass HEAD for uncommitted changes.",
+        default=None,
+        help="comparison base for the diff (default: main, or origin/main if there is no local main). "
+        "Pass HEAD for uncommitted changes.",
     )
     return parser.parse_args()
 
@@ -65,7 +66,8 @@ async def run(base: str) -> int:
 def main() -> None:
     """CLI entry point: parse args, run the pipeline, exit with its result code."""
     args = parse_args()
-    exit_code = anyio.run(run, args.base)
+    base = args.base if args.base is not None else default_base()
+    exit_code = anyio.run(run, base)
     sys.exit(exit_code)
 
 

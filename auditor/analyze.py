@@ -107,7 +107,14 @@ def _validate_finding(index: int, finding) -> None:
 async def analyze(conventions: str, diff: str) -> list[dict]:
     """Compare a diff against a set of conventions and return structured findings."""
     user_prompt = f"CONVENTIONS:\n{conventions}\n\nDIFF:\n{diff}"
-    options = ClaudeAgentOptions(system_prompt=SYSTEM_PROMPT)
+    # The diff is untrusted input: give the model no tools, one turn, and no
+    # user/project settings (which could add MCP servers or permissions).
+    options = ClaudeAgentOptions(
+        system_prompt=SYSTEM_PROMPT,
+        tools=[],
+        max_turns=1,
+        setting_sources=[],
+    )
 
     raw_text = ""
     async for message in query(prompt=user_prompt, options=options):
