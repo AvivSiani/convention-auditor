@@ -7,6 +7,9 @@ from claude_agent_sdk import ClaudeAgentOptions, query
 
 SEVERITIES = ("low", "medium", "high")
 
+# Upper bound on one call to Claude, so a stuck CLI cannot hang the run.
+DEFAULT_TIMEOUT_SECONDS = 180
+
 SYSTEM_PROMPT = """You are a code convention auditor.
 
 You will be given a project's coding conventions and a git diff. Compare the
@@ -104,8 +107,10 @@ def _validate_finding(index: int, finding) -> None:
         )
 
 
-async def analyze(conventions: str, diff: str) -> list[dict]:
-    """Compare a diff against a set of conventions and return structured findings."""
+async def analyze(
+    conventions: str, diff: str, timeout: float = DEFAULT_TIMEOUT_SECONDS
+) -> list[dict]:
+    """Compare a diff against conventions and return findings; raise RuntimeError past timeout seconds."""
     user_prompt = f"CONVENTIONS:\n{conventions}\n\nDIFF:\n{diff}"
     # The diff is untrusted input: give the model no tools, one turn, and no
     # user/project settings (which could add MCP servers or permissions).
@@ -117,8 +122,12 @@ async def analyze(conventions: str, diff: str) -> list[dict]:
     )
 
     raw_text = ""
-    async for message in query(prompt=user_prompt, options=options):
-        raw_text += _extract_text(message)
+    try:
+        with anyio.fail_after(timeout):
+            async for message in query(prompt=user_prompt, options=options):
+                raw_text += _extract_text(message)
+    except TimeoutError as e:
+        raise RuntimeError(f"Claude did not respond within {timeout} seconds") from e
 
     return _parse_findings(raw_text)
 
