@@ -7,7 +7,7 @@ from pathlib import Path
 import anyio
 
 from auditor.analyze import analyze
-from auditor.collect import collect_diff, default_base
+from auditor.collect import GitNotFoundError, collect_diff, default_base
 
 CONVENTIONS_PATH = Path(__file__).parent / "CONVENTIONS.md"
 
@@ -39,6 +39,9 @@ async def run(base: str) -> int:
 
     try:
         diff = collect_diff(base)
+    except GitNotFoundError as e:
+        print(f"Error collecting diff: {e}", file=sys.stderr)
+        return 2
     except RuntimeError as e:
         print(f"Error collecting diff: {e}", file=sys.stderr)
         print(f"If '{base}' doesn't exist, try: python main.py --base HEAD", file=sys.stderr)
