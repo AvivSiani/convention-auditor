@@ -3,18 +3,20 @@
 import subprocess
 
 
-def collect_diff(base: str = "main") -> str:
-    """
-    Return the git diff of the current state against a comparison base.
+class GitNotFoundError(RuntimeError):
+    """Raised when the git executable cannot be found on PATH."""
 
-    base: what to compare against. Defaults to 'main' (pre-PR review).
-          Pass 'HEAD' for changes not yet committed.
-    """
-    result = subprocess.run(
-        ["git", "diff", base],
-        capture_output=True,   # capture stdout/stderr instead of printing
-        text=True,             # return strings, not bytes
-    )
+
+def collect_diff(base: str = "main") -> str:
+    """Return the git diff of the working tree against base (e.g. 'main', or 'HEAD' for uncommitted changes)."""
+    try:
+        result = subprocess.run(
+            ["git", "diff", base],
+            capture_output=True,   # capture stdout/stderr instead of printing
+            text=True,             # return strings, not bytes
+        )
+    except FileNotFoundError as e:
+        raise GitNotFoundError("git is not installed or not on PATH") from e
 
     # git returns a non-zero exit code when something goes wrong (e.g. base missing)
     if result.returncode != 0:
@@ -23,6 +25,24 @@ def collect_diff(base: str = "main") -> str:
         )
 
     return result.stdout
+
+
+def ref_exists(ref: str) -> bool:
+    """Return True if ref resolves to a commit in the current git repository."""
+    try:
+        result = subprocess.run(
+            ["git", "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"],
+            capture_output=True,
+            text=True,
+        )
+    except FileNotFoundError:
+        return False  # no git: collect_diff will report the clear error
+    return result.returncode == 0
+
+
+def default_base() -> str:
+    """Return 'main' if it exists locally, else 'origin/main' (cloud clones often lack a local main)."""
+    return "main" if ref_exists("main") else "origin/main"
 
 
 if __name__ == "__main__":
