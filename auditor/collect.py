@@ -8,12 +8,7 @@ class GitNotFoundError(RuntimeError):
 
 
 def collect_diff(base: str = "main") -> str:
-    """
-    Return the git diff of the current state against a comparison base.
-
-    base: what to compare against. Defaults to 'main' (pre-PR review).
-          Pass 'HEAD' for changes not yet committed.
-    """
+    """Return the git diff of the working tree against base (e.g. 'main', or 'HEAD' for uncommitted changes)."""
     try:
         result = subprocess.run(
             ["git", "diff", base],
